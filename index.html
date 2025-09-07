@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>P-AI: ChatGPT Gemini Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <!-- Google Fonts for ChatGPT UI -->
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --primary: #23272f;
+      --secondary: #fff;
+      --accent: #00ffe7;
+      --button: #144cec;
+      --usermsg: #182838;
+      --footer: #10131a;
+      --border: #242730;
+      --msg-radius: 18px;
+      --font: 'JetBrains Mono', monospace;
+      --transition: 0.3s;
+    }
+    [data-theme="dark"] {
+      --primary: #16181d;
+      --secondary: #e8f2ff;
+      --accent: #39fc8b;
+      --button: #0051af;
+      --usermsg: #202530;
+      --footer: #0b0c0f;
+      --border: #23262f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--primary);
+      color: var(--secondary);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background var(--transition), color var(--transition);
+    }
+    .chatbox {
+      max-width: 680px;
+      width: 98vw;
+      margin: 48px auto 0 auto;
+      background: rgba(27,36,49,0.97);
+      border-radius: 18px;
+      box-shadow: 0 4px 32px #0008;
+      padding: 0 0 12px 0;
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+      border: 1.5px solid var(--border);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 22px 22px 4px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, #12fff8 40%, #04fa55 80%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+      text-shadow: 0 0 12px #00ffe788;
+      user-select: none;
+    }
+    .header-btns {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .toggle-btn, .download-btn, .logout-btn {
+      background: var(--button);
+      color: var(--secondary);
+      border: none;
+      padding: 7px 12px;
+      font-size: 1rem;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background var(--transition);
+      font-family: var(--font);
+    }
+    .toggle-btn { background: var(--accent); color: #0a1823; }
+    .download-btn { background: #232630; }
+    .logout-btn { background: #fd265e; color: #fff; }
+    .messages {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 18px 22px 0 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 1.1rem;
+      min-height: 120px;
+      margin-bottom: 8px;
+    }
+    .msg-row {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-end;
+      gap: 10px;
+      max-width: 94%;
+      margin-bottom: 2px;
+    }
+    .msg-row.user { justify-content: flex-end; }
+    .msg-row.bot { justify-content: flex-start; }
+    .msg-bubble {
+      padding: 12px 18px;
+      background: var(--usermsg);
+      color: var(--secondary);
+      border-radius: var(--msg-radius) var(--msg-radius) 4px var(--msg-radius);
+      font-size: 1.09rem;
+      position: relative;
+      line-height: 1.7;
+      white-space: pre-line;
+      box-shadow: 0 1px 12px #001a;
+      word-break: break-word;
+      font-family: var(--font);
+      transition: background var(--transition), color var(--transition);
+    }
+    .msg-row.bot .msg-bubble {
+      background: #0c4236;
+      color: var(--accent);
+      border-radius: var(--msg-radius) 4px var(--msg-radius) var(--msg-radius);
+      box-shadow: 0 1px 12px #003e2a55;
+    }
+    .msg-time {
+      font-size: 0.8em;
+      color: #a7b9d1;
+      margin: 0 8px;
+      align-self: flex-end;
+    }
+    .typing {
+      display: inline-block;
+      margin-left: 9px;
+      font-family: var(--font);
+      font-size: 1.1em;
+      letter-spacing: 1.4px;
+      color: #39fc8b; user-select: none;
+    }
+    .inputbar {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 9px 22px;
+    }
+    .inputbar input {
+      flex: 1 1 auto;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #1e2531;
+      color: var(--secondary);
+      font-size: 1.08rem;
+      font-family: var(--font);
+      outline: none;
+      transition: border var(--transition), background var(--transition), color var(--transition);
+    }
+    .send-btn {
+      background: var(--accent);
+      color: #021519;
+      padding: 9px 20px;
+      border-radius: 7px;
+      font-size: 1.1rem;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 1px;
+      font-family: var(--font);
+      box-shadow: 0 2px 7px #39fc8b4a;
+      transition: background var(--transition);
+    }
+    .login-panel {
+      margin: 80px auto 0 auto;
+      padding: 42px 34px;
+      background: #202330f7;
+      border-radius: 22px;
+      min-width: 310px;
+      max-width: 380px;
+      box-shadow: 0 6px 24px #0051af55;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 31px;
+    }
+    .login-btn {
+      background: #0051af;
+      color: #fff;
+      border: none;
+      padding: 15px 38px;
+      border-radius: 11px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      font-family: var(--font);
+      font-weight: 700;
+      transition: background var(--transition);
+      box-shadow: 0 1px 16px #0051af38;
+    }
+    .footer {
+      width: 100vw;
+      background: var(--footer);
+      color: #b8fff3;
+      text-align: center;
+      padding: 18px 5px 10px 5px;
+      border-top: 1.5px solid var(--border);
+      margin-top: auto;
+      letter-spacing: 1px;
+      font-family: var(--font);
+      font-size: 1.07rem;
+      font-weight: 600;
+      text-shadow: 0px 0px 4px #00ffe888;
+      user-select: none;
+    }
+    /* Light Mode overrides */
+    [data-theme="light"] .chatbox, [data-theme="light"] .login-panel {
+      background: #e6fff9fa;
+      border: 1px solid #bbe2c0;
+      color: #071f23;
+      box-shadow: 0 1px 32px #cbffef99;
+    }
+    [data-theme="light"] .msg-bubble { background: #f5fdfd; color: #05291a; }
+    [data-theme="light"] .msg-row.bot .msg-bubble { background: #c4fff3; color: #00301c; }
+    [data-theme="light"] .header { border-color: #bee9e8; }
+    [data-theme="light"] .footer { background: #fff; color: #0b313a; }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px; background: #101219;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #13eab6a8;
+      border-radius: 6px;
+    }
+    /* Animations */
+    @keyframes blink {
+      0% { opacity: 0.1; }
+      49% { opacity: 0.8; }
+      100% { opacity: 0.1; }
+    }
+    .dot { animation: blink 1.2s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.3s; }
+    .dot:nth-child(3) { animation-delay: 0.55s; }
+    /* Responsive */
+    @media (max-width: 580px) {
+      .chatbox, .login-panel { margin: 0; border-radius: 0; width: 100vw; }
+      .messages { padding: 10px 6px; }
+      .inputbar { padding: 5px 6px; gap: 6px; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <div class="chatbox" id="chatbox" style="display:none">
+    <div class="header">
+      <div class="brand">P-AI</div>
+      <div class="header-btns">
+        <button class="toggle-btn" onclick="toggleTheme()">🌚</button>
+        <button class="download-btn" onclick="downloadChat()">⬇ Chat</button>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+      </div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <form class="inputbar" id="msgform" autocomplete="off">
+      <input id="prompt" type="text" placeholder="Ask anything..." autocomplete="off" required/>
+      <button class="send-btn" type="submit">Send</button>
+    </form>
+  </div>
+
+  <div class="login-panel" id="login-panel">
+    <div style="font-size:2rem;font-family:var(--font);margin-bottom:18px;background:linear-gradient(90deg,#00ffe7,#47fa7f 90%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">P-AI Login</div>
+    <button class="login-btn" onclick="loginGoogle()">Sign in with Gmail</button>
+    <div style="font-size: 1rem; color:#39fc8baf;margin-top:22px;text-align:center">AI ChatGPT-Powered Gemini Bot<br>Persistent, Personal, Fast.</div>
+  </div>
+
+  <audio id="notif" src="https://cdn.pixabay.com/audio/2022/07/26/audio_123rf809b4.mp3" preload="auto"></audio>
+  <div class="footer">By Priyanshu ❤️</div>
+
+<script>
+  // ----- CONFIG
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBCzfUt-ehhHls9a5CNgTvlRClpiYNt7ko",
+    authDomain: "p-ai-37072.firebaseapp.com",
+    projectId: "p-ai-37072",
+    storageBucket: "p-ai-37072.firebasestorage.app",
+    messagingSenderId: "106675863474",
+    appId: "1:106675863474:web:5697985713a2f58915eeab",
+    measurementId: "G-PM9V96HZN2"
+  };
+  const GEMINI_API_KEY = "AIzaSyDVHmvC7LvxyzIqwxhxqF457IRgt2Hpkpk";
+  const MAX_CONTEXT = 12; // how many context pairs (QAs) to keep
+
+  // Theme
+  function getInitialTheme() {
+    return localStorage.getItem("theme") || "dark";
+  }
+  function setTheme(theme) {
+    document.body.setAttribute("data-theme", theme);
+    document.querySelector('.toggle-btn').textContent = theme === "dark" ? "🌚" : "🌞";
+    localStorage.setItem("theme", theme);
+  }
+  function toggleTheme() {
+    setTheme(document.body.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  }
+  setTheme(getInitialTheme());
+
+  // Firebase Init
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const firestore = firebase.firestore();
+  const auth = firebase.auth();
+
+  // DOM refs
+  const chatbox = document.getElementById("chatbox");
+  const loginPanel = document.getElementById("login-panel");
+  const messagesDiv = document.getElementById("messages");
+  const msgform = document.getElementById("msgform");
+  const promptInput = document.getElementById("prompt");
+  const notif = document.getElementById("notif");
+
+  // App State
+  let user = null;
+  let unsubscribeChat = null;
+  let chatHistory = []; // for context
+
+  // Format timestamp
+  function fmtTime(ts) {
+    if (!ts) return "";
+    const d = ts instanceof Date ? ts : ts.toDate();
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Render one chat message
+  function msgHtml(msg) {
+    const cls = msg.role === "user" ? "user" : "bot";
+    return `
+      <div class="msg-row ${cls}">
+        <div class="msg-bubble">${escapeHtml(msg.text) || ""}</div>
+        <span class="msg-time">${fmtTime(msg.created)}</span>
+      </div>
+    `;
+  }
+  // Simple markdown-like + HTML escape (to keep it secure)
+  function escapeHtml(text) {
+    return text.replace(/[&<>"']/g, function(m) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]);
+    }).replace(/\*\*(.*?)\*\*/g,"<b>$1</b>")
+      .replace(/\n/g, "<br/>");
+  }
+
+  // Render chat UI
+  function renderChat() {
+    messagesDiv.innerHTML = '';
+    // Show all chat messages
+    chatHistory.forEach(msg => {
+      messagesDiv.insertAdjacentHTML('beforeend', msgHtml(msg));
+    });
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  // Show typing animation
+  let typingActive = false;
+  function showTyping() {
+    typingActive = true;
+    const typingRow = document.createElement("div");
+    typingRow.className = "msg-row bot";
+    typingRow.id = "tai-typing";
+    typingRow.innerHTML = `<div class="msg-bubble"><span class="typing"><span class="dot">●</span><span class="dot">●</span><span class="dot">●</span></span></div>`;
+    messagesDiv.appendChild(typingRow);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+  function removeTyping() {
+    typingActive = false;
+    const typing = document.getElementById("tai-typing");
+    if (typing) typing.remove();
+  }
+
+  // Play notification when bot answers
+  function playSound() { notif.currentTime = 0; notif.play(); }
+
+  // Listen Firestore chat for user
+  function listenChat(uid) {
+    const docRef = firestore.collection("chats").doc(uid);
+    unsubscribeChat = docRef.onSnapshot(doc => {
+      let chat = doc.exists && doc.data().messages ? doc.data().messages : [];
+      chatHistory = chat.map(v => ({...v, created: v.created && v.created.toDate ? v.created.toDate() : (v.created || new Date())}));
+      renderChat();
+    });
+  }
+
+  // Save chat state to Firestore (overwrites all)
+  async function saveChat() {
+    if (!user) return;
+    const docRef = firestore.collection("chats").doc(user.uid);
+    // Store only context window
+    let chat = chatHistory.map(msg => ({
+      role: msg.role, text: msg.text,
+      created: firebase.firestore.Timestamp.fromDate(new Date(msg.created || Date.now()))
+    }));
+    await docRef.set({ messages: chat.slice(-MAX_CONTEXT*2) });
+  }
+
+  // Login flow
+  async function loginGoogle() {
+    try {
+      let provider = new firebase.auth.GoogleAuthProvider();
+      // pop up login
+      const result = await auth.signInWithPopup(provider);
+      user = result.user;
+      postLogin();
+    } catch(err) {
+      alert("Login error: " + err.message);
+    }
+  }
+  function logout() {
+    if (unsubscribeChat) unsubscribeChat();
+    user = null; chatHistory = [];
+    auth.signOut(); // disables update listener
+    // UI update
+    chatbox.style.display = "none";
+    loginPanel.style.display = "flex";
+  }
+
+  // Gemini Query (context-aware)
+  async function geminiQuery(contextWindow, question) {
+    // Model: gemini-1.5-flash, supports conversation
+    const blocks = [];
+    for (let msg of contextWindow.slice(-MAX_CONTEXT*2)) {
+      blocks.push({"role": msg.role,"parts":[{"text":msg.text}]});
+    }
+    blocks.push({"role":"user","parts":[{"text":question}]});
+    const payload = {
+      "contents": blocks,
+      "generationConfig": { "temperature": 0.7, "maxOutputTokens": 512 }
+    };
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key="+GEMINI_API_KEY, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    const reply = (data.candidates && data.candidates.content.parts.text) || data.candidates.content.parts.text || (data.candidates && data.candidates.content.parts.map(p => p.text).join("\n")) || data.error?.message || "Sorry, I could not answer.";
+    return reply;
+  }
+
+  // On send
+  msgform.onsubmit = async (e) => {
+    e.preventDefault();
+    let prompt = promptInput.value.trim();
+    if (!prompt) return;
+    // Add user message
+    const msgObj = {role: "user", text: prompt, created: new Date()};
+    chatHistory.push(msgObj);
+    renderChat();
+    promptInput.value = "";
+    showTyping();
+    try {
+      // Get Gemini response as bot
+      const botReply = await geminiQuery(chatHistory, prompt);
+      removeTyping();
+      chatHistory.push({role: "model", text: botReply, created: new Date()});
+      renderChat();
+      playSound();
+      await saveChat(); // context persists
+    } catch (err) {
+      removeTyping();
+      chatHistory.push({role: "model", text: "I'm sorry, there was an error: " + err.message, created: new Date()});
+      renderChat();
+      await saveChat();
+    }
+  }
+
+  // Download chat as .txt
+  function downloadChat() {
+    let txt = chatHistory.map(m => `[${m.role === "user" ? "You" : "P-AI"} at ${fmtTime(m.created)}]: ${m.text.replace(/<br\/?>/g,'\n')}`).join('\n\n');
+    let blob = new Blob([txt], {type:"text/plain"});
+    let url = URL.createObjectURL(blob);
+    let a = document.createElement("a");
+    a.href = url;
+    a.download = "P-AI-chat.txt";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); },100);
+  }
+
+  // Autoscroll on new message
+  function scrollLast() {
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  // On Login Success
+  function postLogin() {
+    loginPanel.style.display = "none";
+    chatbox.style.display = "flex";
+    // Listen to this user's chat history in Firestore
+    listenChat(user.uid);
+    promptInput.focus();
+  }
+
+  // Auth State Watch
+  auth.onAuthStateChanged(async (u) => {
+    if (u) {
+      user = u;
+      postLogin();
+    } else {
+      user = null;
+      chatHistory = [];
+      chatbox.style.display = "none";
+      loginPanel.style.display = "flex";
+    }
+  });
+</script>
+</body>
+</html>
